@@ -1,0 +1,128 @@
+﻿// lib/auth.ts
+// Authentication logic for AUM Sol Corp Property Management System
+
+export type UserRole = "ADMIN" | "CUSTOMER";
+
+export interface User {
+  id: string;
+  name: string;
+  role: UserRole;
+  subRole?: "tenant" | "owner";
+}
+
+export interface AuthResult {
+  success: boolean;
+  message?: string;
+  user?: User;
+  role?: UserRole;
+  token?: string;
+}
+
+// Demo user database (replace with real API/DB calls in production)
+const USERS: Record<string, { password: string; user: User }> = {
+  ADMIN: {
+    password: "demo123",
+    user: { id: "ADMIN", name: "Administrator", role: "ADMIN" },
+  },
+  "CUS-001": {
+    password: "demo123",
+    user: {
+      id: "CUS-001",
+      name: "Ravi Krishnan",
+      role: "CUSTOMER",
+      subRole: "tenant",
+    },
+  },
+  "CUS-002": {
+    password: "demo123",
+    user: {
+      id: "CUS-002",
+      name: "Priya Sundaram",
+      role: "CUSTOMER",
+      subRole: "owner",
+    },
+  },
+  "CUS-003": {
+    password: "demo123",
+    user: {
+      id: "CUS-003",
+      name: "Aarav Mehta",
+      role: "CUSTOMER",
+      subRole: "tenant",
+    },
+  },
+};
+
+// Simple token generator (use JWT in production)
+function generateToken(userId: string, role: UserRole): string {
+  const payload = { userId, role, ts: Date.now() };
+  return btoa(JSON.stringify(payload));
+}
+
+// Sign in function
+export async function signIn(
+  userId: string,
+  password: string
+): Promise<AuthResult> {
+  // Simulate network delay
+  await new Promise((res) => setTimeout(res, 400));
+
+  const record = USERS[userId.toUpperCase()] ?? USERS[userId];
+
+  if (!record) {
+    return { success: false, message: "User ID not found." };
+  }
+
+  if (record.password !== password) {
+    return { success: false, message: "Incorrect password." };
+  }
+
+  const token = generateToken(record.user.id, record.user.role);
+
+  // Persist session in localStorage
+  if (typeof window !== "undefined") {
+    localStorage.setItem("aum_token", token);
+    localStorage.setItem("aum_user", JSON.stringify(record.user));
+  }
+
+  return {
+    success: true,
+    user: record.user,
+    role: record.user.role,
+    token,
+  };
+}
+
+// Sign out
+export function signOut(): void {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("aum_token");
+    localStorage.removeItem("aum_user");
+  }
+}
+
+// Get current session user
+export function getCurrentUser(): User | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem("aum_user");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as User;
+  } catch {
+    return null;
+  }
+}
+
+// Check if user is authenticated
+export function isAuthenticated(): boolean {
+  if (typeof window === "undefined") return false;
+  return !!localStorage.getItem("aum_token");
+}
+
+// Verify role access
+export function hasRole(requiredRole: UserRole): boolean {
+  const user = getCurrentUser();
+  if (!user) return false;
+  if (requiredRole === "ADMIN") return user.role === "ADMIN";
+  return user.role === requiredRole || user.role === "ADMIN";
+}
